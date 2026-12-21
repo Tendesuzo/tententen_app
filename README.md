@@ -1,4 +1,6 @@
-# てんてんてん ― 黙ったらアカン
+# てんてんてん…
+
+> **その「…」、ツッコまれます。**
 
 関西弁AI「ワイ」と音声でしゃべり続けるゲーム。
 2026 = Unicode U+2026「…」（てんてんてん）＝ 会話の気まずい「間」。
@@ -33,5 +35,7 @@ APIキーなしなら通信しないモックで動く（`MODEL_BACKEND=mock`）
 
 ## 構成
 - `frontend/` … 音声認識・無音検出・読み上げ・ゲームルール・結果画面
-- `backend/main.py` … `/api/turn` でモデルを呼んで `{verdict, reply}` を返す
+- `backend/main.py` … `/api/turn` でモデルを呼んで `{verdict, reply}` を返す。`/api/compare` で学習前後を比べる
+- `backend/serve_lora.py` … 学習済みLoRAを手元で動かすOpenAI互換サーバー（`base` で学習前のモデルも呼べる）
+- `tools/record_demo.py` … デモモード（`?demo=1&autostart=1`）を録画して紹介動画を作る
 - `data/` … 学習データ（お手本304件＋量産、2026件）と生成・学習スクリプト
