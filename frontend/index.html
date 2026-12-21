@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>てんてんてん ― 黙ったらアカン</title>
+  <style>
+    :root {
+      --bg:#fff8ec; --ink:#1d1d1f; --sub:#8a8a8a; --card:#ffffff;
+      --minus:#e63946; --plus:#f4a300; --ok:#2a9d8f; --me:#d8f3dc; --face:#ffd166;
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width: 760px; margin: 0 auto; padding: 16px 16px 170px; }
+    header { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom: 12px; }
+    header h1 { font-size: 1.7rem; margin: 0; letter-spacing: .05em; }
+    header h1 span { color: var(--minus); }
+    header p { color: var(--sub); font-size: .85rem; margin: 2px 0 0; }
+    .tools { display:flex; gap:6px; align-items:center; }
+    .tab, .toggle { font-size:.8rem; padding: 7px 12px; border-radius: 999px; border:1px solid #ddd; background:#fff; color:var(--ink); cursor:pointer; }
+    .tab.active { background: var(--ink); color:#fff; border-color: var(--ink); }
+    .tab:disabled, .toggle:disabled { opacity:.4; cursor:default; }
+
+    /* ===== HUD ===== */
+    .hud { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-bottom: 12px; }
+    .hud div { background: var(--card); border-radius: 12px; padding: 8px; text-align:center; box-shadow: 0 1px 2px #0001; }
+    .hud b { display:block; font-size: 1.3rem; }
+    .hud small { color: var(--sub); font-size: .7rem; }
+    #lives { color: var(--minus); letter-spacing: 2px; }
+    #plusMeter { color: var(--plus); letter-spacing: 2px; }
+
+    /* ===== ステージ：ワイの顔＋「…」メーター ===== */
+    .stage { display:grid; grid-template-columns: 150px 1fr; gap: 16px; align-items:center; background: var(--card);
+             border-radius: 20px; padding: 14px 18px; box-shadow: 0 1px 3px #0001; margin-bottom: 16px; }
+    .face { text-align:center; }
+    #wai { width: 130px; height: 130px; display:block; margin: 0 auto; overflow: visible; }
+    #waiState { font-size: .8rem; color: var(--sub); margin-top: 2px; min-height: 1.2em; }
+    #wai .m { display:none; }
+    #wai[data-mood="normal"] .m-normal, #wai[data-mood="kokoro"] .m-kokoro, #wai[data-mood="plus"] .m-plus { display:inline; }
+    #wai .bubble { display:none; }
+    #wai[data-phase="thinking"] .bubble { display:inline; animation: bob 1s ease-in-out infinite; }
+    #wai[data-phase="listening"] .ear { display:inline; }
+    #wai .ear { display:none; }
+    #wai .mouth { transform-box: fill-box; transform-origin: center; }
+    #wai.talking .mouth { animation: talk .22s ease-in-out infinite alternate; }
+    #wai[data-mood="kokoro"] .head { animation: shake .35s ease-out; }
+    #wai[data-mood="plus"] .head { animation: hop .5s ease-out; }
+    @keyframes talk { from { transform: scaleY(1); } to { transform: scaleY(.45); } }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes shake { 0%,100% { transform: translateX(0);} 25% { transform: translateX(-5px);} 75% { transform: translateX(5px);} }
+    @keyframes hop { 0%,100% { transform: translateY(0);} 40% { transform: translateY(-10px);} }
+
+    .ma { text-align:center; }
+    .ma-title { font-size: .8rem; color: var(--sub); letter-spacing: .1em; }
+    #dots { display:flex; justify-content:center; gap: 6%; margin: 10px 0 6px; }
+    .dot { width: 64px; height: 64px; border-radius: 50%; background: #eee; position: relative; overflow:hidden; }
+    .dot::after { content:""; position:absolute; inset:0; border-radius:50%; background: var(--c, var(--ink));
+                  transform: scale(var(--f, 0)); transition: transform .08s linear; }
+    .dot:nth-child(1) { --c: #f4a261; } .dot:nth-child(2) { --c: #e76f51; } .dot:nth-child(3) { --c: var(--minus); }
+    #dots.dim .dot { opacity: .35; }
+    #dots.out { animation: shake .4s ease-out; }
+    #dots.out .dot { --f: 1 !important; } #dots.out .dot::after { background: var(--minus); }
+    #maLabel { font-size: 1.05rem; font-weight: bold; min-height: 1.4em; }
+    #maLabel.warn { color: var(--minus); }
+
+    /* ===== 会話ログ ===== */
+    #log { display:flex; flex-direction:column; gap:12px; min-height: 200px; }
+    .msg { padding:12px 16px; border-radius: 18px; max-width: 85%; line-height:1.6; position: relative; animation: pop .18s ease-out; font-size: 1.15rem; }
+    @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+    .ai { background: var(--card); align-self:flex-start; box-shadow: 0 1px 2px #0001; }
+    .me { background: var(--me); align-self:flex-end; }
+    .me.silent { background: #eee; color: var(--sub); }
+    .interim { color: var(--sub); align-self:flex-end; font-style: italic; }
+    .minus { background: var(--minus); color:#fff; font-weight: bold; align-self:flex-start; }
+    .plus { background: var(--plus); color:#fff; font-weight: bold; align-self:flex-start; }
+    .tag { position:absolute; top:-10px; left:-6px; background:#fff; border-radius: 10px; padding: 0 6px; font-size: .8rem; font-weight: bold; }
+    .minus .tag { color: var(--minus); } .plus .tag { color: var(--plus); }
+    .typing::after { content:"▍"; opacity:.5; animation: blink .6s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    #status { color: var(--sub); font-size:.85rem; margin: 12px 0; min-height: 1.2em; }
+
+    /* ===== 下部：モデル出力パネル＋ボタン ===== */
+    .controls { position: fixed; left:0; right:0; bottom:0; padding: 10px 12px 12px; background: linear-gradient(transparent, var(--bg) 25%); }
+    .controls-inner { max-width: 760px; margin: 0 auto; display:flex; flex-direction:column; align-items:center; gap: 10px; }
+    #raw { width:100%; background: #1d1d1f; color: #e8e8e8; border-radius: 12px; padding: 8px 12px;
+           font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; display:grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items:center; }
+    #raw .k { color: #7ee0d1; white-space: nowrap; }
+    #raw .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #raw .meta { color: #9a9a9a; white-space: nowrap; }
+    #raw .t-minus { color: #ff6b75; font-weight: bold; } #raw .t-plus { color: #ffc14d; font-weight: bold; } #raw .t-none { color:#9a9a9a; }
+    #raw.fresh { animation: glow .6s ease-out; }
+    @keyframes glow { from { box-shadow: 0 0 0 3px #7ee0d1aa; } to { box-shadow: 0 0 0 0 transparent; } }
+    button.main { font-size:1rem; padding: 14px 28px; border:0; border-radius: 999px; background: var(--ink); color:#fff; cursor:pointer; }
+    button.main:disabled { opacity: .4; }
+
+    #flash { position: fixed; inset: 0; display:flex; align-items:center; justify-content:center; pointer-events:none; font-size: 30vmin; font-weight: 900; opacity: 0; }
+    #flash.show { animation: flash .7s ease-out; }
+    @keyframes flash { 0% { opacity: .9; transform: scale(.6);} 60% { opacity:.9; transform: scale(1.05);} 100% { opacity:0; transform: scale(1.2);} }
+
+    #over { display:none; position: fixed; inset: 0; background: #0006; align-items:center; justify-content:center; padding: 16px; z-index: 5; }
+    #over .card { background: var(--card); border-radius: 20px; padding: 24px; max-width: 420px; width: 100%; text-align:center; }
+    #over h2 { margin: 0 0 4px; } #over .score { font-size: 3rem; font-weight: 900; margin: 8px 0; }
+    #over table { width:100%; border-collapse: collapse; margin: 12px 0; font-size: .9rem; }
+    #over td { padding: 6px; border-bottom: 1px solid #eee; } #over td:last-child { text-align:right; font-weight: bold; }
+    #review { background: var(--bg); border-radius: 12px; padding: 12px; text-align:left; margin: 12px 0; }
+    .row { display:flex; gap: 8px; justify-content:center; }
+    .row button { padding: 10px 18px; font-size: .9rem; border-radius: 999px; border:0; background: var(--ink); color:#fff; cursor:pointer; }
+    .row .ghost { background: transparent; color: var(--ink); border: 1px solid #ccc; }
+
+    /* ===== 学習前後の比較 ===== */
+    #compareView { display:none; }
+    body.compare #compareView { display:block; }
+    body.compare #playView, body.compare .controls { display:none; }
+    .lead { color: var(--sub); font-size: .9rem; margin: 0 0 12px; }
+    .presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom: 12px; }
+    .preset { text-align:left; background:#fff; border:1px solid #e3e3e3; border-radius: 12px; padding: 8px 12px; cursor:pointer; font-size:.85rem; line-height:1.4; }
+    .preset small { display:block; color: var(--sub); font-size: .72rem; }
+    .preset:hover { border-color: var(--ink); }
+    .custom { display:grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 14px; }
+    .custom input { font-size: .95rem; padding: 10px 12px; border-radius: 10px; border:1px solid #ddd; }
+    .custom button { border:0; border-radius: 10px; background: var(--ink); color:#fff; padding: 0 18px; font-size:.95rem; cursor:pointer; }
+    #cmpPrompt { background:#1d1d1f; color:#e8e8e8; border-radius: 12px; padding: 10px 14px; font: 13px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; margin: 0 0 14px; }
+    #cmpPrompt:empty { display:none; }
+    .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .col { background:#fff; border-radius: 16px; padding: 14px; box-shadow: 0 1px 3px #0001; min-height: 180px; display:flex; flex-direction:column; gap: 10px; }
+    .col h3 { margin:0; font-size: 1rem; display:flex; justify-content:space-between; align-items:baseline; gap: 8px; }
+    .col h3 small { color: var(--sub); font-weight: normal; font-size: .72rem; font-family: ui-monospace, Menlo, monospace; }
+    .col.after { outline: 3px solid var(--ok); }
+    .verdict { align-self:flex-start; font-size:.8rem; font-weight:bold; border-radius: 999px; padding: 3px 10px; background:#eee; color: var(--sub); }
+    .verdict.kokoro { background: var(--minus); color:#fff; } .verdict.plus { background: var(--plus); color:#fff; } .verdict.ok { background: var(--ok); color:#fff; }
+    .col .reply { font-size: 1.15rem; line-height: 1.6; flex: 1; }
+    .col .rawline { font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--sub); word-break: break-all; }
+    .col.loading .reply { color: var(--sub); }
+
+    @media (max-width: 560px) {
+      .stage { grid-template-columns: 100px 1fr; } #wai { width: 96px; height: 96px; }
+      .dot { width: 44px; height: 44px; } .cols, .custom { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>てんてんてん<span>…</span></h1>
+      <p>黙ったらアカン。生返事したらツッコまれるで。笑わせたらボーナスや。</p>
+    </div>
+    <div class="tools">
+      <button class="tab active" data-view="play">プレイ</button>
+      <button class="tab" data-view="compare">学習前後の比較</button>
+      <button class="toggle" id="soundBtn"></button>
+    </div>
+  </header>
+
+  <!-- ===== プレイ画面 ===== -->
+  <section id="playView">
+    <div class="hud">
+      <div><b id="lives">♥♥♥</b><small>ライフ</small></div>
+      <div><b id="score">0</b><small>スコア</small></div>
+      <div><b id="plusMeter">☆☆☆</b><small>笑い（3つで回復）</small></div>
+      <div><b id="allow">5.0</b><small>許される間（秒）</small></div>
+    </div>
+
+    <div class="stage">
+      <div class="face">
+        <svg id="wai" viewBox="0 0 140 140" data-mood="normal" data-phase="idle" aria-label="ワイ">
+          <g class="head">
+            <circle cx="66" cy="74" r="50" fill="var(--face)" stroke="#1d1d1f" stroke-width="3.5"/>
+            <ellipse cx="38" cy="90" rx="8" ry="5" fill="#f4978e" opacity=".55"/>
+            <ellipse cx="94" cy="90" rx="8" ry="5" fill="#f4978e" opacity=".55"/>
+            <!-- 普通 -->
+            <g class="m m-normal" stroke="#1d1d1f" stroke-width="3.5" stroke-linecap="round" fill="none">
+              <circle cx="48" cy="68" r="5" fill="#1d1d1f" stroke="none"/>
+              <circle cx="84" cy="68" r="5" fill="#1d1d1f" stroke="none"/>
+              <path class="mouth" d="M50 92 Q66 104 82 92"/>
+            </g>
+            <!-- ツッコミ【…】 -->
+            <g class="m m-kokoro" stroke="#1d1d1f" stroke-width="3.5" stroke-linecap="round" fill="none">
+              <path d="M36 54 L56 62"/><path d="M96 54 L76 62"/>
+              <path d="M42 72 L54 70"/><path d="M78 70 L90 72"/>
+              <ellipse class="mouth" cx="66" cy="96" rx="11" ry="9" fill="#1d1d1f"/>
+              <path d="M110 34 q6 10 0 14 q-6 -4 0 -14z" fill="#8ecae6" stroke="#1d1d1f" stroke-width="2"/>
+              <path d="M118 62 L132 58 M118 72 L134 74 M114 52 L124 42" stroke="var(--minus)" stroke-width="4"/>
+            </g>
+            <!-- 笑い【！】 -->
+            <g class="m m-plus" stroke="#1d1d1f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M40 70 L48 62 L56 70"/><path d="M76 70 L84 62 L92 70"/>
+              <path class="mouth" d="M46 86 Q66 118 86 86 Z" fill="#1d1d1f"/>
+              <path d="M58 101 Q66 96 74 101 Q66 108 58 101z" fill="#e5383b" stroke="none"/>
+              <text x="108" y="44" font-size="22" font-weight="900" fill="var(--plus)" stroke="none">ｗ</text>
+              <text x="2" y="46" font-size="18" font-weight="900" fill="var(--plus)" stroke="none">ｗ</text>
+            </g>
+          </g>
+          <!-- 考え中の吹き出し -->
+          <g class="bubble">
+            <circle cx="118" cy="22" r="16" fill="#fff" stroke="#1d1d1f" stroke-width="2.5"/>
+            <circle cx="104" cy="44" r="4" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+            <text x="118" y="29" text-anchor="middle" font-size="18" font-weight="900" fill="#1d1d1f">？</text>
+          </g>
+          <!-- 聞いてる（耳に手） -->
+          <g class="ear">
+            <path d="M12 60 q-8 14 2 28 q8 4 10 -4 q-6 -10 0 -20 q-4 -8 -12 -4z" fill="var(--face)" stroke="#1d1d1f" stroke-width="3" stroke-linejoin="round"/>
+          </g>
+        </svg>
+        <div id="waiState">待機中</div>
+      </div>
+      <div class="ma">
+        <div class="ma-title">間（ま）メーター</div>
+        <div id="dots" class="dim"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div id="maLabel">「はじめる」を押してな</div>
+      </div>
+    </div>
+
+    <div id="log"></div>
+    <div id="status"></div>
+  </section>
+
+  <!-- ===== 学習前後の比較 ===== -->
+  <section id="compareView">
+    <p class="lead">同じ会話を、<b>学習前のモデル</b>と<b>学習後のモデル</b>に送って比べます。学習後のモデルは返しの先頭に判定の印【…】【！】を付け、判定とツッコミを1回の推論で出します。</p>
+    <div class="presets" id="presets"></div>
+    <div class="custom">
+      <input id="cmpAi" placeholder="AI：最近ハマってるもんある？" />
+      <input id="cmpUser" placeholder="ユーザー：へー" />
+      <button id="cmpBtn">比べる</button>
+    </div>
+    <pre id="cmpPrompt"></pre>
+    <div class="cols">
+      <div class="col before" id="colBase">
+        <h3>学習前 <small id="baseName"></small></h3>
+        <span class="verdict">—</span>
+        <div class="reply">上の例を選ぶか、会話を入れて「比べる」を押してな。</div>
+        <div class="rawline"></div>
+      </div>
+      <div class="col after" id="colTuned">
+        <h3>学習後 <small id="tunedName"></small></h3>
+        <span class="verdict">—</span>
+        <div class="reply"></div>
+        <div class="rawline"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="controls">
+  <div class="controls-inner">
+    <div id="raw"><span class="k">model output ▸</span><span class="v t-none">まだ呼び出してへん</span><span class="meta" id="rawMeta"></span></div>
+    <button id="startBtn" class="main">はじめる</button>
+  </div>
+</div>
+<div id="flash"></div>
+
+<div id="over">
+  <div class="card">
+    <h2>しゅーりょー！</h2>
+    <div class="score" id="finalScore">0</div>
+    <table id="stats"></table>
+    <div id="review"></div>
+    <div class="row">
+      <button id="copyBtn" class="ghost">結果をコピー</button>
+      <button id="retryBtn">もう一回</button>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

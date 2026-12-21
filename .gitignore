@@ -1,0 +1,39 @@
+# 秘密情報（APIキーなど）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# 学習済みモデル・重み（大きい＆配布しない）
+data/best-checkpoint/
+checkpoints/
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.pth
+
+# 生成物・ログ
+*.log
+*.mp4
+*.mov
+dist/
+build/
+
+# エディタ・OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+node_modules/
