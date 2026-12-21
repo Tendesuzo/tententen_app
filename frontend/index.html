@@ -21,6 +21,10 @@
     .tab.active { background: var(--ink); color:#fff; border-color: var(--ink); }
     .tab:disabled, .toggle:disabled { opacity:.4; cursor:default; }
 
+    /* ライフ・顔・間メーターは会話が伸びても画面上に残す */
+    .pinned { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: 8px; margin-top: -8px; }
+    .pinned::after { content:""; position:absolute; left:0; right:0; bottom:-14px; height:14px; background: linear-gradient(var(--bg), transparent); pointer-events:none; }
+
     /* ===== HUD ===== */
     .hud { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-bottom: 12px; }
     .hud div { background: var(--card); border-radius: 12px; padding: 8px; text-align:center; box-shadow: 0 1px 2px #0001; }
@@ -133,6 +137,12 @@
     .col .rawline { font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--sub); word-break: break-all; }
     .col.loading .reply { color: var(--sub); }
 
+    body.demo .tools .tab, body.demo #soundBtn { display:none; }
+
+    @media (max-height: 800px) {
+      .stage { padding: 8px 18px; margin-bottom: 12px; } #wai { width: 104px; height: 104px; }
+      .dot { width: 54px; height: 54px; } .hud { margin-bottom: 8px; } .hud div { padding: 6px; }
+    }
     @media (max-width: 560px) {
       .stage { grid-template-columns: 100px 1fr; } #wai { width: 96px; height: 96px; }
       .dot { width: 44px; height: 44px; } .cols, .custom { grid-template-columns: 1fr; }
@@ -155,6 +165,7 @@
 
   <!-- ===== プレイ画面 ===== -->
   <section id="playView">
+   <div class="pinned">
     <div class="hud">
       <div><b id="lives">♥♥♥</b><small>ライフ</small></div>
       <div><b id="score">0</b><small>スコア</small></div>
@@ -211,6 +222,7 @@
         <div id="maLabel">「はじめる」を押してな</div>
       </div>
     </div>
+   </div>
 
     <div id="log"></div>
     <div id="status"></div>

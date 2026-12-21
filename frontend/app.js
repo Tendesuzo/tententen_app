@@ -17,6 +17,21 @@ const CONFIG = {
 // 音声のオン/オフ（既定はオフ。?sound=1 か画面右上のボタンでオン）
 let soundOn = new URLSearchParams(location.search).get("sound") === "1" || localStorage.getItem("tententen-sound") === "1";
 
+// ===== デモモード（?demo=1）=====
+// 紹介動画・発表用。ユーザーの返事だけ台本から入力し、判定と返事は本物のモデルが出す。
+// null は「何も言わない」＝本当に沈黙させて、通常の無音検出でアウトにする。
+const params = new URLSearchParams(location.search);
+const DEMO = params.get("demo") === "1";
+const DEMO_FIRST = "ほな始めよか。最近ハマってるもんある？";
+const DEMO_SCRIPT = [
+  "うーん",                                                   // 生返事 → 【…】
+  "夜中にプリン作るのにハマってる。蒸し器で作るやつ",          // 普通 → 広げてくる
+  "作りすぎて冷蔵庫の中ほぼプリンや。もう看板出したろかな",    // ボケ → 【！】
+  null,                                                       // 沈黙 → 間メーターが埋まってアウト
+  "特に何も",                                                 // 話を終わらせる → 【…】
+];
+let demoStep = 0, demoVoice = false;
+
 const SILENCE_TSUKKOMI = [
   "いや、なんか言えや！", "…って、黙るんかい！", "ちょ、間ぁ長すぎやろ！", "おーい、寝てるん？",
   "その沈黙、いちばん気まずいやつや！", "電波悪いんか？ちゃうやろ、話題ないんやろ！",
@@ -167,6 +182,7 @@ async function initMic() {
   ctx.createMediaStreamSource(stream).connect(analyser);
 }
 function currentRms() {
+  if (DEMO) return demoVoice ? 1 : 0;
   analyser.getFloatTimeDomainData(buf);
   let s = 0; for (const v of buf) s += v * v;
   return Math.sqrt(s / buf.length);
@@ -226,8 +242,27 @@ function startListening() {
   state.listenStartAt = state.lastVoiceAt = performance.now();
   status("聞いてるで。しゃべって！");
   face("listening", "normal");
-  try { rec.start(); } catch {}
+  if (DEMO) demoSpeak(DEMO_SCRIPT[demoStep++]);
+  else try { rec.start(); } catch {}
   requestAnimationFrame(watchSilence);
+}
+
+// 台本の返事を、音声認識の途中結果のように1文字ずつ入れる
+async function demoSpeak(line) {
+  if (line == null) return; // 沈黙：何もしない
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await sleep(900 + Math.random() * 500); // 少し考えてから話し始める
+  demoVoice = true;
+  for (let i = 1; i <= line.length; i++) {
+    if (state.phase !== "listening") { demoVoice = false; return; }
+    state.heardVoice = true;
+    state.lastVoiceAt = performance.now();
+    showInterim(line.slice(0, i));
+    await sleep(110);
+  }
+  state.finalText = line;
+  state.lastVoiceAt = performance.now();
+  demoVoice = false;
 }
 
 function stopListening() {
@@ -388,13 +423,19 @@ async function api(body) {
 }
 
 async function start() {
-  if (!SR) return alert("このブラウザは音声認識に対応してへん。Chromeで開いてな。");
+  if (!SR && !DEMO) return alert("このブラウザは音声認識に対応してへん。Chromeで開いてな。");
   $("startBtn").disabled = true;
   setTabsEnabled(false);
   $("over").style.display = "none";
   $("log").innerHTML = "";
   resetState();
   renderHud();
+  if (DEMO) {
+    demoStep = 0;
+    $("startBtn").style.display = "none";
+    showRaw(null, "最初の話題（定型文・モデルは呼ばない）");
+    return aiSays(DEMO_FIRST);
+  }
   if (!analyser) await initMic();
   if (!rec) initRecognition();
   await calibrate();
@@ -489,3 +530,7 @@ fetch("/api/info").then((r) => r.json()).then((i) => {
 renderPresets();
 renderSound();
 renderHud();
+if (DEMO) {
+  document.body.classList.add("demo");
+  if (params.get("autostart") === "1") setTimeout(start, 1200);
+}
